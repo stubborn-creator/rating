@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>診療科 評価ランキング</title>
+<meta name="claude:search" content="実習で回った診療科37科に100点満点で点数をつけ、合計点とランキングを自動計算するスマホ向けツール。各科の詳細を開いて項目ごとに5段階で評価する。診療科の採点表、ランキングメーカーに近い。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#f6f5f1;--card:#fff;--text:#1f2328;--sub:#6b7280;--line:#e5e3dc;
+  --accent:#0f766e;--accent-soft:#d9f0ec;--on-accent:#fff;--gold:#b45309;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#16181a;--card:#202326;--text:#eceae4;--sub:#9aa0a6;--line:#33373b;
+    --accent:#4fd1c5;--accent-soft:#1d3a37;--on-accent:#06201d;--gold:#f5b25c;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16181a;--card:#202326;--text:#eceae4;--sub:#9aa0a6;--line:#33373b;
+  --accent:#4fd1c5;--accent-soft:#1d3a37;--on-accent:#06201d;--gold:#f5b25c;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.5}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:20px;margin:4px 0 2px}
+.lead{color:var(--sub);font-size:13px;margin:0 0 14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:transparent;color:var(--text);padding:8px 12px;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--on-accent);font-weight:600}
+select{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:8px 10px;font-size:14px}
+.sum{font-size:13px;color:var(--sub);margin:0 2px 10px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.head{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer;width:100%;border:0;background:transparent;color:var(--text);text-align:left;font:inherit}
+.rank{min-width:34px;text-align:center;font-weight:700;font-size:16px;color:var(--sub)}
+.rank.top{color:var(--gold)}
+.name{flex:1;min-width:0}
+.name b{display:block;font-size:15px}
+.name small{color:var(--sub);font-size:12px}
+.score{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.score small{font-size:12px;font-weight:400;color:var(--sub)}
+.chev{color:var(--sub);transition:transform .15s;font-size:14px}
+.open .chev{transform:rotate(180deg)}
+.detail{display:none;padding:2px 12px 14px;border-top:1px solid var(--line)}
+.open .detail{display:block}
+.row{margin-top:12px}
+.row .lab{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.row .lab span:last-child{color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.base{display:flex;justify-content:space-between;font-size:13px;margin-top:10px;color:var(--sub)}
+.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.btns button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:8px 0;font-size:15px;cursor:pointer;line-height:1.2}
+.btns button small{display:block;font-size:10px;color:var(--sub);margin-top:2px}
+.btns button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.btns button.on small{color:var(--on-accent)}
+.legend{font-size:11px;color:var(--sub);margin:10px 0 0}
+.tools{display:flex;gap:8px;margin-top:6px}
+.tools button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer}
+.clear{margin-top:12px;border:0;background:transparent;color:var(--sub);font-size:12px;text-decoration:underline;cursor:pointer;padding:0}
+.hosp{margin:16px 2px 6px;font-size:13px;font-weight:700;color:var(--sub)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 14px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>診療科 評価ランキング</h1>
+  <p class="lead">科をタップして開き、項目ごとに①〜⑤を選ぶと合計点とランキングが出るよ。</p>
+  <div class="bar">
+    <div class="seg" id="sortSeg">
+      <button data-m="rank" class="on">ランキング順</button>
+      <button data-m="hosp">病院別</button>
+    </div>
+    <select id="hospSel" aria-label="病院で絞り込み">
+      <option value="">全病院</option>
+      <option>大森病院</option><option>佐倉病院</option><option>大橋病院</option>
+    </select>
+  </div>
+  <p class="sum" id="sum"></p>
+  <div id="list"></div>
+  <div class="tools">
+    <button id="copyBtn">ランキングをコピー</button>
+    <button id="resetBtn">全部リセット</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  var BASE = 40;
+  var ITEMS = [
+    {k:"学問的な魅力", max:15, pts:[15,11,7.5,4,0]},
+    {k:"診療内容・技術の魅力", max:10, pts:[10,7.5,5,2.5,0]},
+    {k:"診療行為のやりがい", max:10, pts:[10,7.5,5,2.5,0]},
+    {k:"医局の雰囲気", max:5, pts:[5,3.75,2.5,1.25,0]},
+    {k:"また行きたいか", max:10, pts:[10,7.5,5,2.5,0]},
+    {k:"将来働きたいか", max:10, pts:[10,7.5,5,2.5,0]}
+  ];
+  var CHOICE = ["とても思う","少し思う","どちらとも","あまり","まったく"];
+  var CIRC = ["①","②","③","④","⑤"];
+  var HOSP = {
+    "大森病院":["乳腺外科","病理診断科","小児科","精神科","皮膚科","形成外科","産科婦人科","整形外科","医療の質","リハビリテーション科","放射線科","看護部/薬剤部","栄養部門","緩和ケアセンター","口腔外科","血液腫瘍科","新生児科","麻酔科","救命救急センター","膠原病内科","心臓血管外科","総合診療科","循環器内科","心療内科","消化器外科","東洋医学科","耳鼻咽喉科","脳神経内科","糖尿病・代謝・内分泌内科"],
+    "佐倉病院":["眼科","地域","脳神経外科","腎臓内科"],
+    "大橋病院":["消化器内科","呼吸器内科","呼吸器外科","泌尿器科"]
+  };
+  var DEPTS = [];
+  Object.keys(HOSP).forEach(function(h){
+    HOSP[h].forEach(function(n){ DEPTS.push({id:h+"/"+n, hosp:h, name:n}); });
+  });
+
+  var KEY = "shinryoka-rating-v1";
+  var ratings = {};
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) ratings = JSON.parse(raw) || {};
+  } catch(e){ ratings = {}; }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(ratings)); } catch(e){} }
+
+  var mode = "rank", hosp = "", openSet = {};
+
+  function fmt(n){ return (Math.round(n*100)/100).toString(); }
+  function rated(id){ var r = ratings[id]; return !!r && r.some(function(v){ return v !== null && v !== undefined; }); }
+  function total(id){
+    var r = ratings[id] || [];
+    var t = BASE;
+    ITEMS.forEach(function(it,i){ if (r[i] !== null && r[i] !== undefined) t += it.pts[r[i]]; });
+    return t;
+  }
+  function toast(msg){
+    var el = document.getElementById("toast");
+    el.textContent = msg; el.classList.add("show");
+    setTimeout(function(){ el.classList.remove("show"); }, 1600);
+  }
+
+  function ranked(){
+    var list = DEPTS.filter(function(d){ return rated(d.id); });
+    list.sort(function(a,b){ return total(b.id) - total(a.id); });
+    var map = {}, prev = null, rk = 0;
+    list.forEach(function(d,i){
+      var t = total(d.id);
+      if (t !== prev){ rk = i+1; prev = t; }
+      map[d.id] = rk;
+    });
+    return map;
+  }
+
+  function itemHTML(d, rk){
+    var t = total(d.id), isRated = rated(d.id), r = ratings[d.id] || [];
+    var open = openSet[d.id] ? " open" : "";
+    var rankTxt = isRated ? rk : "–";
+    var topCls = isRated && rk <= 3 ? " top" : "";
+    var h = '<div class="item'+open+'" data-id="'+d.id+'">';
+    h += '<button class="head" data-act="toggle"><span class="rank'+topCls+'">'+rankTxt+'</span>';
+    h += '<span class="name"><b>'+d.name+'</b><small>'+d.hosp+(isRated?'':'・未評価')+'</small></span>';
+    h += '<span class="score">'+fmt(t)+'<small> 点</small></span><span class="chev">▾</span></button>';
+    h += '<div class="detail"><div class="base"><span>基礎点</span><span>'+BASE+' 点</span></div>';
+    ITEMS.forEach(function(it,i){
+      var cur = r[i];
+      var got = (cur === null || cur === undefined) ? "未選択" : fmt(it.pts[cur])+' / '+it.max+' 点';
+      h += '<div class="row"><div class="lab"><span>'+it.k+'（'+it.max+'点）</span><span>'+got+'</span></div><div class="btns">';
+      for (var c=0;c<5;c++){
+        h += '<button data-act="set" data-i="'+i+'" data-c="'+c+'" class="'+(cur===c?'on':'')+'">'+CIRC[c]+'<small>'+fmt(it.pts[c])+'</small></button>';
+      }
+      h += '</div></div>';
+    });
+    h += '<p class="legend">①とても思う ②少し思う ③どちらとも言えない ④あまり思わない ⑤まったく思わない</p>';
+    h += '<button class="clear" data-act="clear">この科の評価をリセット</button></div></div>';
+    return h;
+  }
+
+  function render(){
+    var map = ranked();
+    var list = DEPTS.filter(function(d){ return !hosp || d.hosp === hosp; });
+    var html = "";
+    if (mode === "rank"){
+      list.sort(function(a,b){
+        var ra = rated(a.id), rb = rated(b.id);
+        if (ra !== rb) return ra ? -1 : 1;
+        if (ra) return total(b.id) - total(a.id);
+        return 0;
+      });
+      list.forEach(function(d){ html += itemHTML(d, map[d.id]); });
+    } else {
+      var last = "";
+      list.forEach(function(d){
+        if (d.hosp !== last){ html += '<div class="hosp">'+d.hosp+'</div>'; last = d.hosp; }
+        html += itemHTML(d, map[d.id]);
+      });
+    }
+    document.getElementById("list").innerHTML = html;
+    var n = DEPTS.filter(function(d){ return rated(d.id); }).length;
+    document.getElementById("sum").textContent = "評価済み " + n + " / " + DEPTS.length + " 科（ランキングは全病院通しの順位）";
+  }
+
+  document.getElementById("list").addEventListener("click", function(e){
+    var btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    var item = btn.closest(".item"), id = item.getAttribute("data-id"), act = btn.getAttribute("data-act");
+    if (act === "toggle"){
+      openSet[id] = !openSet[id];
+      item.classList.toggle("open");
+    } else if (act === "set"){
+      var i = +btn.getAttribute("data-i"), c = +btn.getAttribute("data-c");
+      var r = ratings[id] || [null,null,null,null,null,null];
+      r[i] = (r[i] === c) ? null : c;
+      ratings[id] = r; save(); openSet[id] = true; render();
+    } else if (act === "clear"){
+      delete ratings[id]; save(); render();
+    }
+  });
+
+  document.getElementById("sortSeg").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    mode = b.getAttribute("data-m");
+    Array.prototype.forEach.call(this.children, function(x){ x.classList.toggle("on", x === b); });
+    render();
+  });
+  document.getElementById("hospSel").addEventListener("change", function(){ hosp = this.value; render(); });
+
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var map = ranked();
+    var rows = DEPTS.filter(function(d){ return rated(d.id); }).sort(function(a,b){ return total(b.id)-total(a.id); });
+    if (!rows.length){ toast("まだ評価がないよ"); return; }
+    var txt = rows.map(function(d){ return map[d.id]+"位 "+d.name+"（"+d.hosp+"） "+fmt(total(d.id))+"点"; }).join("\n");
+    function done(){ toast("コピーしたよ"); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done, function(){ toast("コピーできなかった"); }); return; }
+    } catch(e){}
+    var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch(e){ toast("コピーできなかった"); }
+    document.body.removeChild(ta);
+  });
+
+  var armed = false;
+  document.getElementById("resetBtn").addEventListener("click", function(){
+    if (!armed){ armed = true; this.textContent = "もう一度押すと全消去"; var b=this; setTimeout(function(){ armed=false; b.textContent="全部リセット"; }, 3000); return; }
+    ratings = {}; save(); armed = false; this.textContent = "全部リセット"; render(); toast("リセットしたよ");
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
